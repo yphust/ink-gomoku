@@ -42,6 +42,7 @@ function initGame(model, spec, customView) {
   const diceGame = flight || city;
   const chess = id === 'chess';
   const xiangqi = id === 'xiangqi';
+  const victoryDialog = xiangqi ? document.querySelector('#xiangqi-victory') : null;
   const wallRace = id === 'wall-race';
   document.querySelector('#seat-choice').hidden = !diceGame;
   if (diceGame) document.querySelector('[data-mode="local"]').textContent = '同屏对战';
@@ -294,12 +295,19 @@ function initGame(model, spec, customView) {
     inspectedTile = null;
     tool = wallRace && !moves.some(candidate => candidate.type === 'move') && moves.some(candidate => candidate.type === 'wall') ? 'wall' : 'move';
     render();
+    if (victoryDialog && state.result && state.result.winner !== null) {
+      const winner = sideName(id, state, state.result.winner);
+      victoryDialog.querySelector('#victory-title').textContent = `恭喜${winner}获胜！`;
+      victoryDialog.querySelector('#victory-reason').textContent = state.result.reason;
+      victoryDialog.showModal();
+    }
     schedule();
     return true;
   }
 
   function restart() {
     stopPending();
+    if (victoryDialog?.open) victoryDialog.close();
     undoStack.length = 0;
     state = model.createGame({ players: Number(seatCount.value) });
     moves = model.legalMoves(state);
@@ -409,6 +417,7 @@ function initGame(model, spec, customView) {
   }
   seatCount.addEventListener('change', restart);
   document.querySelector('#restart').addEventListener('click', restart);
+  victoryDialog?.querySelector('#victory-restart').addEventListener('click', restart);
   window.addEventListener('pagehide', stopPending);
   window.addEventListener('pageshow', event => {
     if (event.persisted) restart();

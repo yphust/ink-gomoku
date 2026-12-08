@@ -241,6 +241,25 @@
 .sub-action:disabled { color: #a2a99a; background: #2c352b; border-color: #434c3c; cursor: default; }
 .die-face { display: grid; place-items: center; width: 44px; height: 39px; border: 1px solid #6f6651; border-radius: 7px; background: #e6d8b6; color: #493727; font: 30px/1 'Segoe UI Symbol', sans-serif; }
 
+.victory-dialog {
+  width: min(100% - 32px, 420px);
+  padding: clamp(20px, 5vw, 30px);
+  border: 1px solid #94805a;
+  border-radius: 16px;
+  background: #282e25;
+  color: var(--paper);
+  text-align: center;
+  box-shadow: 0 22px 68px #0d140da6;
+}
+.victory-dialog::backdrop { background: #101610ad; }
+.victory-dialog h2 {
+  margin: 0;
+  color: var(--accent);
+  font: 700 clamp(1.5rem, 5vw, 2rem)/1.25 'Songti SC', STSong, SimSun, serif;
+}
+.victory-dialog p { margin: 10px 0 24px; color: var(--paper); line-height: 1.5; }
+.victory-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
 .game-grid {
   position: relative;
   display: grid;
