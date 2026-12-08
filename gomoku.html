@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#191d19">
+    <meta name="description" content="打开网页就能下五子棋。与电脑较量，或和朋友同屏对弈。">
+    <title>五子棋</title>
+    <link rel="icon" href="./favicon.png" type="image/png">
+    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="./collection.css">
+    <script type="module" src="./game.mjs"></script>
+  </head>
+  <body>
+    <main class="table">
+      <header class="table-header">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <h1>五子棋</h1>
+        <a class="back-link" href="./">棋类大厅</a>
+      </header>
+
+      <div class="table-layout">
+        <section class="board-panel" aria-label="对弈区">
+          <div class="wood">
+            <div class="coordinates columns" id="columns" aria-hidden="true"></div>
+            <div class="coordinates rows" id="rows" aria-hidden="true"></div>
+            <div class="board" id="board" role="grid" aria-label="五子棋棋盘" aria-rowcount="15" aria-colcount="15">
+              <div class="board-lines" aria-hidden="true"></div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="controls" aria-label="对局控制">
+          <div class="modes" role="group" aria-label="对战模式">
+            <button type="button" data-mode="ai" aria-pressed="true">人机对战</button>
+            <button type="button" data-mode="local" aria-pressed="false">同屏双人</button>
+          </div>
+
+          <section class="match" aria-label="当前对局">
+            <div class="match-heading">
+              <span>当前对局</span>
+              <span id="move-count">0 手</span>
+            </div>
+            <div class="players">
+              <div class="player" id="black-player">
+                <span class="piece black" aria-hidden="true"></span>
+                <div class="player-label"><strong id="black-name">你</strong><span>黑棋</span></div>
+                <span class="turn-dot" aria-hidden="true"></span>
+              </div>
+              <div class="player" id="white-player">
+                <span class="piece white" aria-hidden="true"></span>
+                <div class="player-label"><strong id="white-name">电脑</strong><span>白棋</span></div>
+                <span class="turn-dot" aria-hidden="true"></span>
+              </div>
+            </div>
+            <div class="match-status" role="status" aria-atomic="true">
+              <strong id="status-title">轮到你了</strong>
+              <p id="status-detail">点击棋盘上的交叉点落子。</p>
+            </div>
+            <button class="restart" id="restart" type="button">重新开局</button>
+          </section>
+
+          <section class="rules" aria-label="胜负规则">
+            <p><strong>连成五子即胜</strong></p>
+            <p>黑棋先手，横、竖或斜向连成五子及以上获胜。满盘无人获胜则为平局。</p>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </body>
+</html>

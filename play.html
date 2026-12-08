@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#191d19">
+    <title>棋类大厅</title>
+    <link rel="icon" href="./favicon.png" type="image/png">
+    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="./collection.css">
+    <link rel="stylesheet" href="./flight.css">
+    <script type="module" src="./collection.mjs"></script>
+  </head>
+  <body>
+    <main class="table collection-table">
+      <header class="table-header">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <h1 id="game-title">棋类大厅</h1>
+        <a class="back-link" href="./">棋类大厅</a>
+      </header>
+      <div class="table-layout" id="game-layout" hidden>
+        <section class="board-panel collection-panel" aria-label="对弈区"><div id="surface"></div></section>
+        <aside class="controls" aria-label="对局控制">
+          <div class="modes" role="group" aria-label="对战模式">
+            <button type="button" data-mode="ai" aria-pressed="true">人机对战</button>
+            <button type="button" data-mode="local" aria-pressed="false">同屏双人</button>
+          </div>
+          <section class="match" aria-label="当前对局">
+            <div class="match-heading"><span>当前对局</span><span id="move-count">0 手</span></div>
+            <div class="seat-choice" id="seat-choice" hidden>
+              <label for="seat-count">开局人数</label>
+              <select id="seat-count" aria-label="开局人数">
+                <option value="2">2 人</option><option value="3">3 人</option><option value="4">4 人</option>
+              </select>
+            </div>
+            <div class="players" id="game-players"></div>
+            <div class="match-status" role="status" aria-atomic="true">
+              <strong id="status-title">准备开局</strong>
+              <p id="status-detail"></p>
+            </div>
+            <div id="game-actions"></div>
+            <button class="restart" id="restart" type="button">重新开局</button>
+          </section>
+          <section class="rules" aria-label="对局规则"><p><strong>玩法</strong></p><p id="game-rules"></p></section>
+        </aside>
+      </div>
+      <p id="game-error" role="alert" hidden></p>
+    </main>
+  </body>
+</html>
