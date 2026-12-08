@@ -171,4 +171,8 @@ for (const button of modes) {
 }
 
 document.querySelector('#restart').addEventListener('click', restart);
+window.addEventListener('pagehide', stopWorker);
+window.addEventListener('pageshow', event => {
+  if (event.persisted) restart();
+});
 render();
