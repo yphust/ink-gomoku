@@ -41,6 +41,7 @@ function initGame(model, spec, customView) {
   const city = id === 'city';
   const diceGame = flight || city;
   const chess = id === 'chess';
+  const xiangqi = id === 'xiangqi';
   const wallRace = id === 'wall-race';
   document.querySelector('#seat-choice').hidden = !diceGame;
   if (diceGame) document.querySelector('[data-mode="local"]').textContent = '同屏对战';
@@ -54,6 +55,7 @@ function initGame(model, spec, customView) {
   let promotionMoves = [];
   let inspectedTile = null;
   let last = null;
+  const undoStack = [];
   let tool = 'move';
   let worker = null;
   let workerJob = 0;
@@ -186,6 +188,11 @@ function initGame(model, spec, customView) {
           actions.append(option);
         }
       }
+    } else if (xiangqi) {
+      const undoButton = controlButton('悔棋', 'undo');
+      undoButton.title = mode === 'ai' ? '退回到你上次落子前' : '撤销上一手';
+      undoButton.disabled = undoStack.length === 0;
+      actions.append(undoButton);
     } else if (promotionMoves.length) {
       const names = { q: '后', r: '车', b: '象', n: '马' };
       for (const move of promotionMoves) {
@@ -277,6 +284,7 @@ function initGame(model, spec, customView) {
     if (!move) return false;
     const next = model.applyMove(state, move);
     if (!next) return false;
+    if (xiangqi) undoStack.push({ state, count, last });
     state = next;
     moves = model.legalMoves(state);
     if (move.type !== 'roll' && move.type !== 'pass') count++;
@@ -292,6 +300,7 @@ function initGame(model, spec, customView) {
 
   function restart() {
     stopPending();
+    undoStack.length = 0;
     state = model.createGame({ players: Number(seatCount.value) });
     moves = model.legalMoves(state);
     count = 0;
@@ -303,6 +312,18 @@ function initGame(model, spec, customView) {
     engineFailed = false;
     render();
     schedule();
+  }
+
+  function undo() {
+    if (!undoStack.length) return;
+    stopPending();
+    let snapshot = undoStack.pop();
+    if (mode === 'ai' && snapshot.state.turn === 1) snapshot = undoStack.pop();
+    ({ state, count, last } = snapshot);
+    moves = model.legalMoves(state);
+    selection = null;
+    engineFailed = false;
+    render();
   }
 
   surface.addEventListener('click', event => {
@@ -362,7 +383,12 @@ function initGame(model, spec, customView) {
 
   actions.addEventListener('click', event => {
     const button = event.target.closest('button[data-action]');
-    if (!button || !humanTurn()) return;
+    if (!button || button.disabled) return;
+    if (xiangqi && button.dataset.action === 'undo') {
+      undo();
+      return;
+    }
+    if (!humanTurn()) return;
     if (button.dataset.action === 'roll' && state.phase === 'roll') commit(roll());
     else if (city) commit(moves.find(move => move.type === button.dataset.action));
     else if (button.dataset.action.startsWith('promotion-')) {
