@@ -7,10 +7,10 @@
     <title>棋类大厅</title>
     <link rel="icon" href="./favicon.png" type="image/png">
     <link rel="stylesheet" href="./styles.css">
-    <link rel="stylesheet" href="./collection.css?v=xiangqi-victory">
+    <link rel="stylesheet" href="./collection.css?v=dice-motion">
     <link rel="stylesheet" href="./flight.css">
     <link rel="stylesheet" href="./city.css">
-    <script type="module" src="./collection.mjs?v=xiangqi-victory"></script>
+    <script type="module" src="./collection.mjs?v=dice-motion"></script>
   </head>
   <body>
     <main class="table collection-table">
@@ -46,6 +46,18 @@
         </aside>
       </div>
       <p id="game-error" role="alert" hidden></p>
+      <div class="dice-overlay" id="dice-overlay" aria-hidden="true" hidden>
+        <div class="dice-scene">
+          <div class="dice-cube">
+            <span class="dice-cube-face" data-face="1"></span>
+            <span class="dice-cube-face" data-face="2"></span>
+            <span class="dice-cube-face" data-face="3"></span>
+            <span class="dice-cube-face" data-face="4"></span>
+            <span class="dice-cube-face" data-face="5"></span>
+            <span class="dice-cube-face" data-face="6"></span>
+          </div>
+        </div>
+      </div>
       <dialog class="victory-dialog" id="xiangqi-victory" aria-labelledby="victory-title" aria-describedby="victory-reason">
         <h2 id="victory-title"></h2>
         <p id="victory-reason"></p>

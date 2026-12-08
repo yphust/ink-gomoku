@@ -241,6 +241,77 @@
 .sub-action:disabled { color: #a2a99a; background: #2c352b; border-color: #434c3c; cursor: default; }
 .die-face { display: grid; place-items: center; width: 44px; height: 39px; border: 1px solid #6f6651; border-radius: 7px; background: #e6d8b6; color: #493727; font: 30px/1 'Segoe UI Symbol', sans-serif; }
 
+.dice-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: radial-gradient(circle at center, #161b1382, transparent 34%);
+  --dice-x: 0deg;
+  --dice-y: 0deg;
+}
+.dice-overlay[data-result='2'] { --dice-y: -90deg; }
+.dice-overlay[data-result='3'] { --dice-x: -90deg; }
+.dice-overlay[data-result='4'] { --dice-x: 90deg; }
+.dice-overlay[data-result='5'] { --dice-y: 90deg; }
+.dice-overlay[data-result='6'] { --dice-y: 180deg; }
+.dice-scene {
+  --dice-size: clamp(74px, 15vw, 96px);
+  --half-dice: calc(var(--dice-size) / 2);
+  width: var(--dice-size);
+  height: var(--dice-size);
+  perspective: 530px;
+}
+.dice-cube {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--dice-x)) rotateY(var(--dice-y));
+}
+.dice-overlay.rolling .dice-cube { animation: dice-tumble var(--dice-spin-time) cubic-bezier(.19,.59,.36,1) both; }
+.dice-cube-face {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #a48963;
+  border-radius: 12px;
+  background-color: #f8ebcc;
+  box-shadow: inset 0 0 13px #ad8b5654;
+  backface-visibility: hidden;
+  --pip: calc(var(--dice-size) * .058);
+  --dots: #59452f var(--pip), transparent calc(var(--pip) + 1px);
+  --center-dot: radial-gradient(circle at 50% 50%, var(--dots));
+  --top-left-dot: radial-gradient(circle at 26% 25%, var(--dots));
+  --middle-left-dot: radial-gradient(circle at 26% 50%, var(--dots));
+  --bottom-left-dot: radial-gradient(circle at 26% 75%, var(--dots));
+  --top-right-dot: radial-gradient(circle at 74% 25%, var(--dots));
+  --middle-right-dot: radial-gradient(circle at 74% 50%, var(--dots));
+  --bottom-right-dot: radial-gradient(circle at 74% 75%, var(--dots));
+}
+.dice-cube-face[data-face='1'] { transform: translateZ(var(--half-dice)); background-image: var(--center-dot); }
+.dice-cube-face[data-face='2'] { transform: rotateY(90deg) translateZ(var(--half-dice)); background-image: var(--top-left-dot), var(--bottom-right-dot); }
+.dice-cube-face[data-face='3'] { transform: rotateX(90deg) translateZ(var(--half-dice)); background-image: var(--top-left-dot), var(--center-dot), var(--bottom-right-dot); }
+.dice-cube-face[data-face='4'] { transform: rotateX(-90deg) translateZ(var(--half-dice)); background-image: var(--top-left-dot), var(--bottom-left-dot), var(--top-right-dot), var(--bottom-right-dot); }
+.dice-cube-face[data-face='5'] { transform: rotateY(-90deg) translateZ(var(--half-dice)); background-image: var(--top-left-dot), var(--bottom-left-dot), var(--center-dot), var(--top-right-dot), var(--bottom-right-dot); }
+.dice-cube-face[data-face='6'] { transform: rotateY(180deg) translateZ(var(--half-dice)); background-image: var(--top-left-dot), var(--middle-left-dot), var(--bottom-left-dot), var(--top-right-dot), var(--middle-right-dot), var(--bottom-right-dot); }
+
+@keyframes dice-tumble {
+  from { transform: translateY(12px) rotateX(-22deg) rotateY(15deg); }
+  42% { transform: translateY(-21px) rotateX(248deg) rotateY(290deg); }
+  78% { transform: translateY(-6px) rotateX(547deg) rotateY(545deg); }
+  to { transform: rotateX(calc(720deg + var(--dice-x))) rotateY(calc(720deg + var(--dice-y))); }
+}
+.travelling-token { animation: tile-step 135ms ease-out both; }
+@keyframes tile-step {
+  from { transform: translateY(-22%) scale(1.14); }
+  to { transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dice-overlay.rolling .dice-cube, .travelling-token { animation: none; }
+}
+
 .victory-dialog {
   width: min(100% - 32px, 420px);
   padding: clamp(20px, 5vw, 30px);

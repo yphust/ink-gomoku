@@ -26,7 +26,7 @@ function place(element, [x, y], span = 1) {
   element.style.gridRow = (y + 1) + ' / span ' + span;
 }
 
-function slot(key, label, occupants, seat, enabled, active) {
+function slot(key, label, occupants, seat, enabled, active, travel) {
   const button = make('button', 'flight-slot');
   button.type = 'button';
   button.dataset.key = key;
@@ -37,7 +37,9 @@ function slot(key, label, occupants, seat, enabled, active) {
   button.tabIndex = movable ? 0 : -1;
 
   if (occupants.length) {
-    const plane = make('span', 'aircraft flight-color-' + occupants[0].color, PLANE);
+    const moving = occupants.find(item => travel?.seat === item.seat && travel.plane === item.plane);
+    const plane = make('span', 'aircraft flight-color-' + (moving ?? occupants[0]).color, PLANE);
+    plane.classList.toggle('travelling-token', !!moving);
     plane.setAttribute('aria-hidden', 'true');
     button.append(plane);
     if (occupants.length > 1) button.append(make('small', 'plane-stack', String(occupants.length)));
@@ -67,8 +69,11 @@ export function renderFlight(root, state, model, ui) {
   chart.setAttribute('aria-label', '飞行棋棋盘');
   const occupied = new Map();
   const lastMove = state.last?.type === 'move' ? state.last : null;
+  const travel = ui.travel;
+  const planesBySeat = travel ? state.planes.map((planes, seat) => seat === travel.seat
+    ? planes.map((progress, plane) => plane === travel.plane ? travel.position : progress) : planes) : state.planes;
 
-  for (const [seat, planes] of state.planes.entries()) {
+  for (const [seat, planes] of planesBySeat.entries()) {
     const color = state.colors[seat];
     for (const [plane, progress] of planes.entries()) {
       if (progress < 0) continue;
@@ -85,7 +90,7 @@ export function renderFlight(root, state, model, ui) {
     const distance = (index - color * 13 + 52) % 52;
     const type = distance === 0 ? '起飞格' : distance === 16 ? '飞行入口' : distance === 28 ? '飞行落点' : '航线格';
     const key = 'ring:' + index;
-    const button = slot(key, COLORS[color] + type + ' ' + (index + 1), occupied.get(key) ?? [], state.turn, enabled, lastMove);
+    const button = slot(key, COLORS[color] + type + ' ' + (index + 1), occupied.get(key) ?? [], state.turn, enabled, lastMove, travel);
     button.classList.add('flight-ring', 'flight-color-' + color);
     if (distance === 16) button.classList.add('flight-entry');
     if (distance === 28) button.classList.add('flight-exit');
@@ -97,7 +102,7 @@ export function renderFlight(root, state, model, ui) {
   for (const [seat, color] of state.colors.entries()) {
     for (let progress = 52; progress <= 57; progress++) {
       const key = 'lane:' + color + ':' + progress;
-      const button = slot(key, COLORS[color] + (progress === 57 ? '终点' : '进场航道第 ' + (progress - 51) + ' 格'), occupied.get(key) ?? [], state.turn, enabled, lastMove);
+      const button = slot(key, COLORS[color] + (progress === 57 ? '终点' : '进场航道第 ' + (progress - 51) + ' 格'), occupied.get(key) ?? [], state.turn, enabled, lastMove, travel);
       button.classList.add('flight-lane', 'flight-color-' + color);
       if (progress === 57) button.classList.add('flight-finish');
       place(button, rotate([progress - 51, 1], color));
@@ -109,7 +114,7 @@ export function renderFlight(root, state, model, ui) {
     place(airport, [Math.min(bounds[0][0], bounds[1][0]), Math.min(bounds[0][1], bounds[1][1])], 4);
     airport.append(make('span', 'airport-name', COLORS[color] + '机场'));
     const parking = make('div', 'airport-parking');
-    for (const [plane, progress] of state.planes[seat].entries()) {
+    for (const [plane, progress] of planesBySeat[seat].entries()) {
       const parked = progress === -1 ? [{ seat, color, plane }] : [];
       const button = slot('base:' + color + ':' + plane, COLORS[color] + '机位 ' + (plane + 1), parked, state.turn, enabled, lastMove);
       parking.append(button);

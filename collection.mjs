@@ -1,4 +1,4 @@
-import { catalog, loadGame, sideName, sideTone } from './game-catalog.mjs';
+import { catalog, loadGame, sideName, sideTone } from './game-catalog.mjs?v=dice-motion';
 import { renderBoard } from './board-views.mjs';
 
 const id = new URLSearchParams(location.search).get('game');
@@ -25,8 +25,8 @@ async function start() {
   try {
     const model = await loadGame(id);
     let customView = null;
-    if (id === 'flight') customView = (await import('./flight-view.mjs')).renderFlight;
-    if (id === 'city') customView = (await import('./city-view.mjs')).renderCity;
+    if (id === 'flight') customView = (await import('./flight-view.mjs?v=dice-motion')).renderFlight;
+    if (id === 'city') customView = (await import('./city-view.mjs?v=dice-motion')).renderCity;
     initGame(model, spec, customView);
     layout.hidden = false;
   } catch (error) {
@@ -40,6 +40,8 @@ function initGame(model, spec, customView) {
   const flight = id === 'flight';
   const city = id === 'city';
   const diceGame = flight || city;
+  const diceOverlay = diceGame ? document.querySelector('#dice-overlay') : null;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const chess = id === 'chess';
   const xiangqi = id === 'xiangqi';
   const victoryDialog = xiangqi ? document.querySelector('#xiangqi-victory') : null;
@@ -62,6 +64,7 @@ function initGame(model, spec, customView) {
   let workerJob = 0;
   let requestId = 0;
   let timer = null;
+  let travel = null;
   let engineFailed = false;
 
   function computerTurn() {
@@ -73,7 +76,7 @@ function initGame(model, spec, customView) {
   }
 
   function humanTurn() {
-    return !state.result && !computerTurn() && !forcedPass();
+    return !state.result && !computerTurn() && !forcedPass() && !travel && diceOverlay?.hidden !== false;
   }
 
   function playerName(player) {
@@ -144,6 +147,10 @@ function initGame(model, spec, customView) {
     if (city) detail = state.notice || '掷骰开始一轮。';
     if (forcedPass()) detail = '无棋步或挡墙可用，自动跳过。';
     if (computerTurn()) headline = playerName(state.turn) + '思考中…';
+    if (travel) {
+      headline = playerName(travel.seat) + '行进中…';
+      detail = travel.bonus ? '正在跳格或飞越。' : '正在按点数逐格前进。';
+    }
     if (engineFailed) {
       headline = '电脑暂时无法走棋';
       detail = '可以重新开局，或切换为同屏对战。';
@@ -171,13 +178,15 @@ function initGame(model, spec, customView) {
     const available = humanTurn();
     actions.replaceChildren();
     if (diceGame) {
-      const button = controlButton('掷骰子', 'roll');
+      const rolling = diceOverlay?.hidden === false;
+      const value = travel?.die ?? state.die;
+      const button = controlButton(rolling ? '掷骰中…' : '掷骰子', 'roll');
       const die = document.createElement('span');
       button.id = 'roll-die';
       button.disabled = !available || state.phase !== 'roll';
       die.className = 'die-face';
-      die.textContent = state.die === null ? '—' : '⚀⚁⚂⚃⚄⚅'[state.die - 1];
-      die.setAttribute('aria-label', state.die === null ? '尚未掷骰' : state.die + ' 点');
+      die.textContent = value === null || rolling ? '—' : '⚀⚁⚂⚃⚄⚅'[value - 1];
+      die.setAttribute('aria-label', rolling ? '掷骰中' : value === null ? '尚未掷骰' : value + ' 点');
       actions.append(die, button);
       if (city && state.phase === 'decision') {
         actions.replaceChildren();
@@ -221,7 +230,7 @@ function initGame(model, spec, customView) {
     renderPlayers();
     renderStatus();
     renderControls();
-    const ui = { canPlay: humanTurn(), moves, selection, last, tool, inspectedTile };
+    const ui = { canPlay: humanTurn(), moves, selection, last, tool, inspectedTile, travel };
     if (customView) {
       const key = surface.contains(document.activeElement) ? document.activeElement.dataset.key : null;
       customView(surface, state, model, ui);
@@ -234,6 +243,11 @@ function initGame(model, spec, customView) {
   function stopPending() {
     clearTimeout(timer);
     timer = null;
+    travel = null;
+    if (diceOverlay) {
+      diceOverlay.hidden = true;
+      diceOverlay.classList.remove('rolling');
+    }
     worker?.terminate();
     worker = null;
     workerJob = 0;
@@ -245,8 +259,27 @@ function initGame(model, spec, customView) {
     render();
   }
 
-  function roll() {
-    return { type: 'roll', value: Math.floor(Math.random() * 6) + 1 };
+  function beginRoll() {
+    const move = { type: 'roll', value: Math.floor(Math.random() * 6) + 1 };
+    if (!diceOverlay) {
+      commit(move);
+      return;
+    }
+    const spinTime = reducedMotion.matches ? 0 : 650;
+    diceOverlay.dataset.result = move.value;
+    diceOverlay.style.setProperty('--dice-spin-time', spinTime + 'ms');
+    diceOverlay.classList.toggle('rolling', spinTime > 0);
+    diceOverlay.hidden = false;
+    renderControls();
+
+    timer = setTimeout(() => {
+      diceOverlay.classList.remove('rolling');
+      timer = setTimeout(() => {
+        timer = null;
+        diceOverlay.hidden = true;
+        commit(move);
+      }, 350);
+    }, spinTime);
   }
 
   function schedule() {
@@ -257,7 +290,8 @@ function initGame(model, spec, customView) {
     if (pass || (diceGame && state.phase === 'roll')) {
       timer = setTimeout(() => {
         timer = null;
-        commit(pass ? moves[0] : roll());
+        if (pass) commit(moves[0]);
+        else beginRoll();
       }, 250);
       return;
     }
@@ -285,6 +319,35 @@ function initGame(model, spec, customView) {
     if (!move) return false;
     const next = model.applyMove(state, move);
     if (!next) return false;
+    const path = diceGame && !reducedMotion.matches ? model.movementPath(state, move, next) : [];
+    if (!path.length) {
+      finishMove(move, next);
+      return true;
+    }
+
+    const seat = state.turn;
+    let step = 0;
+    function advance() {
+      const position = path[step];
+      const previous = step === 0 ? next.last?.from : path[step - 1];
+      const bonus = flight && position - previous > 1;
+      travel = { seat, plane: move.plane, position, bonus, die: move.value ?? state.die };
+      render();
+      timer = setTimeout(() => {
+        step++;
+        if (step < path.length) advance();
+        else {
+          timer = null;
+          travel = null;
+          finishMove(move, next);
+        }
+      }, bonus ? 230 : 140);
+    }
+    advance();
+    return true;
+  }
+
+  function finishMove(move, next) {
     if (xiangqi) undoStack.push({ state, count, last });
     state = next;
     moves = model.legalMoves(state);
@@ -302,7 +365,6 @@ function initGame(model, spec, customView) {
       victoryDialog.showModal();
     }
     schedule();
-    return true;
   }
 
   function restart() {
@@ -397,7 +459,7 @@ function initGame(model, spec, customView) {
       return;
     }
     if (!humanTurn()) return;
-    if (button.dataset.action === 'roll' && state.phase === 'roll') commit(roll());
+    if (button.dataset.action === 'roll' && state.phase === 'roll') beginRoll();
     else if (city) commit(moves.find(move => move.type === button.dataset.action));
     else if (button.dataset.action.startsWith('promotion-')) {
       commit(promotionMoves.find(move => 'promotion-' + move.promotion === button.dataset.action));

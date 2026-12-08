@@ -30,7 +30,7 @@ export function renderCity(root, state, model, ui) {
   const grid = element('div', 'city-board');
   grid.setAttribute('role', 'group');
   grid.setAttribute('aria-label', '城市大富翁棋盘，点击地块查看详情');
-  const activeTile = state.players[state.turn].position;
+  const activeTile = ui.travel?.position ?? state.players[state.turn].position;
   const selected = ui.inspectedTile ?? activeTile;
 
   for (const [index, tile] of model.tiles.entries()) {
@@ -42,7 +42,10 @@ export function renderCity(root, state, model, ui) {
     button.dataset.cityCell = index;
     button.style.gridArea = (y + 1) + ' / ' + (x + 1);
     button.setAttribute('aria-pressed', String(index === selected));
-    const residents = state.players.flatMap((player, seat) => player.position === index && !player.bankrupt ? [seat] : []);
+    const residents = state.players.flatMap((player, seat) => {
+      const position = ui.travel?.seat === seat ? ui.travel.position : player.position;
+      return position === index && !player.bankrupt ? [seat] : [];
+    });
     const visitors = residents.map(seat => sideName('city', state, seat)).join('、');
     button.setAttribute('aria-label', [tile.name, tileDetails(tile, lot, state), visitors && visitors + '在此'].filter(Boolean).join('，'));
     if (tile.type === 'lot') button.classList.add('city-tier-' + tile.tier);
@@ -60,7 +63,11 @@ export function renderCity(root, state, model, ui) {
 
     const pawns = element('span', 'city-pawns');
     pawns.setAttribute('aria-hidden', 'true');
-    for (const seat of residents) pawns.append(element('span', 'city-pawn city-tone-' + sideTone('city', state, seat)));
+    for (const seat of residents) {
+      const pawn = element('span', 'city-pawn city-tone-' + sideTone('city', state, seat));
+      pawn.classList.toggle('travelling-token', ui.travel?.seat === seat);
+      pawns.append(pawn);
+    }
     button.append(pawns);
     grid.append(button);
   }

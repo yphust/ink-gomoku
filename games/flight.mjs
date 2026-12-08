@@ -27,6 +27,10 @@ function canMove(progress, die) {
   return progress === BASE ? die === 6 : progress < FINISH;
 }
 
+function reflectedProgress(progress) {
+  return progress > FINISH ? 2 * FINISH - progress : progress;
+}
+
 export function legalMoves(state) {
   if (state.result) return [];
   if (state.phase === 'roll') return [{ type: 'roll' }];
@@ -37,8 +41,7 @@ export function legalMoves(state) {
 
 function landings(from, die) {
   if (from === BASE) return [0];
-  const steps = from + die;
-  const landing = steps > FINISH ? FINISH - (steps - FINISH) : steps;
+  const landing = reflectedProgress(from + die);
   const path = [landing];
   if (landing === FLIGHT_ENTRANCE) {
     path.push(landing + FLIGHT_LENGTH);
@@ -48,6 +51,14 @@ function landings(from, die) {
     if (jump === FLIGHT_ENTRANCE) path.push(jump + FLIGHT_LENGTH);
   }
   return path;
+}
+
+export function movementPath(state, action, next) {
+  if (action.type !== 'move') return [];
+  const { from, path } = next.last;
+  if (from === BASE) return path;
+  const steps = Array.from({ length: state.die }, (_, index) => reflectedProgress(from + index + 1));
+  return [...steps, ...path.slice(1)];
 }
 
 function nextTurn(state) {

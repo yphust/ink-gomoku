@@ -81,6 +81,12 @@ export function legalMoves(state) {
   return offer ? [offer, { type: 'skip' }] : [{ type: 'skip' }];
 }
 
+export function movementPath(state, action) {
+  if (action.type !== 'roll') return [];
+  const start = state.players[state.turn].position;
+  return Array.from({ length: action.value }, (_, index) => (start + index + 1) % tiles.length);
+}
+
 export function netWorth(state, seat) {
   return state.lots.reduce((worth, lot, index) => {
     if (lot?.owner !== seat) return worth;

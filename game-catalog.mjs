@@ -36,7 +36,8 @@ export const catalog = {
 
 export function loadGame(id) {
   if (!Object.hasOwn(catalog, id)) throw new Error('Unknown game');
-  return import(new URL('./games/' + id + '.mjs', import.meta.url));
+  const version = id === 'flight' || id === 'city' ? '?v=dice-motion' : '';
+  return import(new URL('./games/' + id + '.mjs' + version, import.meta.url));
 }
 
 export function sideName(id, state, player) {
