@@ -24,8 +24,10 @@ async function start() {
   document.title = spec.title + ' · 棋类大厅';
   try {
     const model = await loadGame(id);
-    const flightView = id === 'flight' ? (await import('./flight-view.mjs')).renderFlight : null;
-    initGame(model, spec, flightView);
+    let customView = null;
+    if (id === 'flight') customView = (await import('./flight-view.mjs')).renderFlight;
+    if (id === 'city') customView = (await import('./city-view.mjs')).renderCity;
+    initGame(model, spec, customView);
     layout.hidden = false;
   } catch (error) {
     console.error(error);
@@ -34,11 +36,14 @@ async function start() {
   }
 }
 
-function initGame(model, spec, flightView) {
+function initGame(model, spec, customView) {
   const flight = id === 'flight';
+  const city = id === 'city';
+  const diceGame = flight || city;
+  const chess = id === 'chess';
   const wallRace = id === 'wall-race';
-  document.querySelector('#seat-choice').hidden = !flight;
-  if (flight) document.querySelector('[data-mode="local"]').textContent = '同屏对战';
+  document.querySelector('#seat-choice').hidden = !diceGame;
+  if (diceGame) document.querySelector('[data-mode="local"]').textContent = '同屏对战';
   document.querySelector('#game-rules').textContent = spec.rules;
 
   let state;
@@ -46,6 +51,8 @@ function initGame(model, spec, flightView) {
   let mode = 'ai';
   let count = 0;
   let selection = null;
+  let promotionMoves = [];
+  let inspectedTile = null;
   let last = null;
   let tool = 'move';
   let worker = null;
@@ -59,7 +66,7 @@ function initGame(model, spec, flightView) {
   }
 
   function forcedPass() {
-    return moves.length === 1 && moves[0].type === 'pass';
+    return wallRace && moves.length === 1 && moves[0].type === 'pass';
   }
 
   function humanTurn() {
@@ -70,12 +77,12 @@ function initGame(model, spec, flightView) {
     const side = sideName(id, state, player);
     if (mode === 'local') return side;
     if (player === 0) return '你';
-    return flight ? '电脑 · ' + side : '电脑';
+    return diceGame ? '电脑 · ' + side : '电脑';
   }
 
   function renderPlayers() {
     const entries = [];
-    const total = flight ? state.colors.length : 2;
+    const total = diceGame ? state.colors.length : 2;
     for (let player = 0; player < total; player++) {
       const row = document.createElement('div');
       const piece = document.createElement('span');
@@ -83,6 +90,7 @@ function initGame(model, spec, flightView) {
       const name = document.createElement('strong');
       const detail = document.createElement('span');
       const dot = document.createElement('span');
+      let assets = null;
       row.className = 'player';
       row.classList.toggle('active', state.result ? state.result.winner === player : state.turn === player);
       piece.className = 'token player-token tone-' + sideTone(id, state, player);
@@ -90,6 +98,16 @@ function initGame(model, spec, flightView) {
       name.textContent = playerName(player);
 
       if (flight) detail.textContent = state.planes[player].filter(progress => progress === 57).length + ' / 4 到达';
+      else if (city) {
+        const { bankrupt, cash } = state.players[player];
+        row.classList.add('city-player');
+        row.classList.toggle('bankrupt-player', bankrupt);
+        detail.textContent = bankrupt ? '已破产' : '现金 ' + cash + ' 元';
+        if (!bankrupt) {
+          assets = document.createElement('span');
+          assets.textContent = '资产 ' + model.netWorth(state, player) + ' 元';
+        }
+      }
       else if (wallRace) detail.textContent = state.fences[player] + ' 段墙 · ' + (state.marked[player] ? '已取路标' : '待取路标');
       else if (id === 'reversi') detail.textContent = state.counts[player] + ' 枚';
       else if (mode === 'ai') detail.textContent = sideName(id, state, player);
@@ -97,6 +115,7 @@ function initGame(model, spec, flightView) {
       labels.className = 'player-label';
       labels.append(name);
       if (detail.textContent) labels.append(detail);
+      if (assets) labels.append(assets);
       dot.className = 'turn-dot';
       dot.setAttribute('aria-hidden', 'true');
       row.append(piece, labels, dot);
@@ -108,8 +127,9 @@ function initGame(model, spec, flightView) {
   function renderStatus() {
     let headline = mode === 'ai' && state.turn === 0 ? '轮到你了' : '轮到' + playerName(state.turn);
     let detail = '选择可落子的格子。';
-    if (id === 'xiangqi' || id === 'jungle') detail = '选中自己的棋子，再点目标位置。';
-    if (id === 'xiangqi' && model.isInCheck(state)) detail = '将军！请选择能解除将军的走法。';
+    if (chess || id === 'xiangqi' || id === 'jungle') detail = '选中自己的棋子，再点目标位置。';
+    if ((chess || id === 'xiangqi') && model.isInCheck(state)) detail = '将军！请选择能解除将军的走法。';
+    if (promotionMoves.length) detail = '选择这枚兵要升变成的棋子。';
     if (id === 'reversi' && state.passed !== null) detail = sideName(id, state, state.passed) + '无合法落点，自动跳过。';
     if (wallRace) detail = tool === 'wall' ? '选择棋盘上发亮的格边放墙。' : '点亮起的相邻格走棋，或选择放墙。';
     if (flight) {
@@ -118,6 +138,7 @@ function initGame(model, spec, flightView) {
         detail = '上一席没有飞机可走，已换手。';
       }
     }
+    if (city) detail = state.notice || '掷骰开始一轮。';
     if (forcedPass()) detail = '无棋步或挡墙可用，自动跳过。';
     if (computerTurn()) headline = playerName(state.turn) + '思考中…';
     if (engineFailed) {
@@ -146,7 +167,7 @@ function initGame(model, spec, flightView) {
     const previous = actions.contains(document.activeElement) ? document.activeElement.dataset.action : null;
     const available = humanTurn();
     actions.replaceChildren();
-    if (flight) {
+    if (diceGame) {
       const button = controlButton('掷骰子', 'roll');
       const die = document.createElement('span');
       button.id = 'roll-die';
@@ -155,6 +176,22 @@ function initGame(model, spec, flightView) {
       die.textContent = state.die === null ? '—' : '⚀⚁⚂⚃⚄⚅'[state.die - 1];
       die.setAttribute('aria-label', state.die === null ? '尚未掷骰' : state.die + ' 点');
       actions.append(die, button);
+      if (city && state.phase === 'decision') {
+        actions.replaceChildren();
+        for (const move of moves) {
+          const label = move.type === 'buy' ? '买入 ' + move.cost + ' 元'
+            : move.type === 'build' ? '升级 ' + move.cost + ' 元' : '跳过';
+          const option = controlButton(label, move.type);
+          option.disabled = !available;
+          actions.append(option);
+        }
+      }
+    } else if (promotionMoves.length) {
+      const names = { q: '后', r: '车', b: '象', n: '马' };
+      for (const move of promotionMoves) {
+        const button = controlButton('升变为' + names[move.promotion], 'promotion-' + move.promotion);
+        actions.append(button);
+      }
     } else if (wallRace) {
       for (const [type, text] of [['move', '走棋'], ['wall', '放墙']]) {
         const button = controlButton(text, type);
@@ -172,14 +209,14 @@ function initGame(model, spec, flightView) {
 
   function render() {
     for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
-    document.querySelector('#move-count').textContent = count + ' 手';
+    document.querySelector('#move-count').textContent = city ? '第 ' + state.round + ' / 20 轮' : count + ' 手';
     renderPlayers();
     renderStatus();
     renderControls();
-    const ui = { canPlay: humanTurn(), moves, selection, last, tool };
-    if (flight) {
+    const ui = { canPlay: humanTurn(), moves, selection, last, tool, inspectedTile };
+    if (customView) {
       const key = surface.contains(document.activeElement) ? document.activeElement.dataset.key : null;
-      flightView(surface, state, model, ui);
+      customView(surface, state, model, ui);
       if (key) Array.from(surface.querySelectorAll('[data-key]')).find(button => button.dataset.key === key)?.focus({ preventScroll: true });
     } else {
       renderBoard(surface, id, state, model, ui);
@@ -209,7 +246,7 @@ function initGame(model, spec, flightView) {
     const pass = forcedPass();
     const computer = computerTurn();
     if (!pass && !computer) return;
-    if (pass || (flight && state.phase === 'roll')) {
+    if (pass || (diceGame && state.phase === 'roll')) {
       timer = setTimeout(() => {
         timer = null;
         commit(pass ? moves[0] : roll());
@@ -245,6 +282,8 @@ function initGame(model, spec, flightView) {
     if (move.type !== 'roll' && move.type !== 'pass') count++;
     last = move;
     selection = null;
+    promotionMoves = [];
+    inspectedTile = null;
     tool = wallRace && !moves.some(candidate => candidate.type === 'move') && moves.some(candidate => candidate.type === 'wall') ? 'wall' : 'move';
     render();
     schedule();
@@ -257,6 +296,8 @@ function initGame(model, spec, flightView) {
     moves = model.legalMoves(state);
     count = 0;
     selection = null;
+    promotionMoves = [];
+    inspectedTile = null;
     last = null;
     tool = 'move';
     engineFailed = false;
@@ -266,6 +307,11 @@ function initGame(model, spec, flightView) {
 
   surface.addEventListener('click', event => {
     const button = event.target.closest('button[data-key]');
+    if (city && button?.dataset.cityCell !== undefined) {
+      inspectedTile = Number(button.dataset.cityCell);
+      render();
+      return;
+    }
     if (!button || !humanTurn() || button.getAttribute('aria-disabled') === 'true') return;
     const { cell, plane, edge } = button.dataset;
     if (plane !== undefined) {
@@ -278,11 +324,18 @@ function initGame(model, spec, flightView) {
       return;
     }
     const index = Number(cell);
-    const target = moves.find(move => (move.type === 'place' && move.cell === index)
+    const targets = moves.filter(move => (move.type === 'place' && move.cell === index)
       || (move.type === 'move' && move.to === index && (wallRace ? tool === 'move' : move.from === selection)));
-    if (target && commit(target)) return;
+    if (chess && targets.length > 1) {
+      promotionMoves = targets;
+      render();
+      actions.querySelector('button')?.focus({ preventScroll: true });
+      return;
+    }
+    if (targets.length && commit(targets[0])) return;
     if (moves.some(move => move.type === 'move' && move.from === index)) {
       selection = selection === index ? null : index;
+      promotionMoves = [];
       render();
     }
   });
@@ -311,6 +364,10 @@ function initGame(model, spec, flightView) {
     const button = event.target.closest('button[data-action]');
     if (!button || !humanTurn()) return;
     if (button.dataset.action === 'roll' && state.phase === 'roll') commit(roll());
+    else if (city) commit(moves.find(move => move.type === button.dataset.action));
+    else if (button.dataset.action.startsWith('promotion-')) {
+      commit(promotionMoves.find(move => 'promotion-' + move.promotion === button.dataset.action));
+    }
     else if (wallRace && moves.some(move => move.type === button.dataset.action)) {
       tool = button.dataset.action;
       render();

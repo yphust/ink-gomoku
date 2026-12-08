@@ -1,4 +1,12 @@
 export const catalog = {
+  chess: {
+    title: '国际象棋', size: [8, 8], sides: ['白方', '黑方'], budgetMs: 950,
+    rules: '白方先手。支持王车易位、吃过路兵和兵的四种升变。将死获胜，逼和、子力不足、三次重复或连续 50 回合无兵移动且无吃子判和。',
+  },
+  city: {
+    title: '城市大富翁', sides: ['红方', '蓝方', '绿方', '黄方'],
+    rules: '掷骰绕城，买地收租，停在自家地产时可升级。到达或经过起点领取 140 元，付不起费用即破产。最后一位未破产者获胜，或在第 20 轮后按总资产判定。',
+  },
   reversi: {
     title: '黑白棋', size: [8, 8], sides: ['黑棋', '白棋'],
     rules: '黑棋先手。夹住的对手棋子会被翻色。单方无棋可走时跳过，双方均无合法落点时比较棋子数量。',
@@ -32,12 +40,13 @@ export function loadGame(id) {
 }
 
 export function sideName(id, state, player) {
-  return catalog[id].sides[id === 'flight' ? state.colors[player] : player];
+  return catalog[id].sides[state.colors?.[player] ?? player];
 }
 
 export function sideTone(id, state, player) {
-  if (id === 'flight') return ['red', 'blue', 'green', 'gold'][state.colors[player]];
+  if (state.colors) return ['red', 'blue', 'green', 'gold'][state.colors[player]];
   return {
+    chess: ['ivory', 'ink'],
     reversi: ['ink', 'ivory'],
     'tic-tac-toe': ['clay', 'pine'],
     xiangqi: ['red', 'ink'],

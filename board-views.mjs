@@ -6,6 +6,11 @@ const XIANGQI = [
   { king: '帅', advisor: '仕', elephant: '相', horse: '马', rook: '车', cannon: '炮', pawn: '兵' },
   { king: '将', advisor: '士', elephant: '象', horse: '马', rook: '车', cannon: '炮', pawn: '卒' },
 ];
+const CHESS_PIECES = [
+  { king: '♔', queen: '♕', rook: '♖', bishop: '♗', knight: '♘', pawn: '♙' },
+  { king: '♚', queen: '♛', rook: '♜', bishop: '♝', knight: '♞', pawn: '♟' },
+];
+const CHESS_NAMES = { king: '王', queen: '后', rook: '车', bishop: '象', knight: '马', pawn: '兵' };
 
 function make(tag, className, content) {
   const element = document.createElement(tag);
@@ -47,7 +52,8 @@ function restoreGridFocus(grid, key, focusWasOnBoard) {
 
 function renderSquareBoard(id, state, model, ui) {
   const [width, height] = catalog[id].size;
-  const chess = id === 'xiangqi';
+  const xiangqi = id === 'xiangqi';
+  const chess = id === 'chess';
   const jungle = id === 'jungle';
   const grid = make('div', 'game-grid ' + id + '-grid');
   grid.style.setProperty('--cols', width);
@@ -55,7 +61,7 @@ function renderSquareBoard(id, state, model, ui) {
   grid.setAttribute('role', 'group');
   grid.setAttribute('aria-label', catalog[id].title + '棋盘');
 
-  if (chess) {
+  if (xiangqi) {
     const lines = make('div', 'xiangqi-lines');
     lines.setAttribute('aria-hidden', 'true');
     const river = make('div', 'xiangqi-river');
@@ -76,11 +82,12 @@ function renderSquareBoard(id, state, model, ui) {
   }
 
   for (const [index, stone] of state.board.entries()) {
-    const player = chess || jungle ? stone?.player : stone;
+    const player = chess || xiangqi || jungle ? stone?.player : stone;
     const hasPiece = player !== null && player !== undefined;
     let name = '';
     if (hasPiece) {
-      if (chess) name = XIANGQI[player][stone.kind];
+      if (xiangqi) name = XIANGQI[player][stone.kind];
+      else if (chess) name = CHESS_PIECES[player][stone.kind];
       else if (jungle) name = ANIMALS[stone.kind];
       else if (id === 'tic-tac-toe') name = player === 0 ? '×' : '○';
     }
@@ -89,14 +96,24 @@ function renderSquareBoard(id, state, model, ui) {
       : terrain?.startsWith('trap') ? '陷阱' : terrain?.startsWith('den') ? '兽穴' : '';
     const target = targets.has(index);
     const selectable = origins.has(index);
-    const subtitle = hasPiece ? sideName(id, state, player) + (name ? ' ' + name : '') : terrainName || '空位';
-    const cell = boardButton('cell', index, coordinate(index, width) + '，' + subtitle + (target ? '，可走' : ''), target || selectable);
+    const rank = height - Math.floor(index / width);
+    const file = LETTERS[index % width].toLowerCase();
+    const square = chess ? file + rank : coordinate(index, width);
+    const spokenPiece = chess && stone ? CHESS_NAMES[stone.kind] : name;
+    const subtitle = hasPiece ? sideName(id, state, player) + (spokenPiece ? ' ' + spokenPiece : '') : terrainName || '空位';
+    const cell = boardButton('cell', index, square + '，' + subtitle + (target ? '，可走' : ''), target || selectable);
     cell.classList.toggle('target', target);
     cell.classList.toggle('selected', index === ui.selection);
     cell.classList.toggle('latest', index === (ui.last?.to ?? ui.last?.cell));
     cell.classList.toggle('winning', state.line?.includes(index) ?? false);
 
     if (terrain) cell.classList.add('terrain-' + terrain);
+    if (chess) {
+      const darkSquare = (Math.floor(index / width) + index % width) % 2 === 1;
+      cell.classList.add(darkSquare ? 'chess-dark' : 'chess-light');
+      if (index % width === 0) cell.append(make('span', 'chess-coordinate chess-rank', String(rank)));
+      if (rank === 1) cell.append(make('span', 'chess-coordinate chess-file', file));
+    }
     if (hasPiece) cell.append(token(sideTone(id, state, player), name));
     else if (terrainName === '兽穴' || terrainName === '陷阱') {
       cell.append(make('span', 'terrain-marker', terrainName === '兽穴' ? '穴' : '夹'));
