@@ -348,6 +348,7 @@
   background: repeating-linear-gradient(4deg, #764a1e09 0 1px, transparent 1px 7px), linear-gradient(135deg, #e3bd87, #d3a36b);
   border: 1px solid #e9c490;
   --court-line: #906136;
+  --move-trace: #175a64;
 }
 .xiangqi-lines, .xiangqi-river { position: absolute; pointer-events: none; }
 .xiangqi-lines {
@@ -380,12 +381,45 @@
   letter-spacing: .5em;
 }
 .xiangqi-grid .token {
+  z-index: 2;
   background: radial-gradient(circle at 38% 30%, #f9dba6, #dcab71 85%);
   color: #292a20;
   box-shadow: inset 0 0 0 2px #b7804e, 0 2px 3px #68482075;
 }
 .xiangqi-grid .token.tone-red { color: #a03f2c; }
 .xiangqi-grid .game-cell.target:not(:has(.token))::after { background: #7a4e2f; }
+.xiangqi-grid .game-cell.latest .token { outline-color: var(--move-trace); }
+.xiangqi-grid .game-cell.move-origin::before {
+  position: absolute;
+  inset: 38%;
+  content: '';
+  border: 2px solid var(--move-trace);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #fff0cb;
+  pointer-events: none;
+}
+.xiangqi-move-trace {
+  position: absolute;
+  z-index: 1;
+  height: 0;
+  border-top: 2px solid var(--move-trace);
+  filter: drop-shadow(0 0 1px #fff0cb);
+  transform-origin: left top;
+  pointer-events: none;
+}
+.xiangqi-move-trace::after {
+  position: absolute;
+  top: -4.5px;
+  right: 0;
+  width: 7px;
+  height: 7px;
+  content: '';
+  border-top: 2px solid var(--move-trace);
+  border-right: 2px solid var(--move-trace);
+  rotate: 45deg;
+}
+.xiangqi-last-move { max-width: 532px; margin: 10px auto 0; color: var(--paper); font-size: .875rem; line-height: 1.5; }
+.xiangqi-last-move strong { margin-inline-end: .75em; color: var(--accent); }
 
 .race-grid {
   display: grid;

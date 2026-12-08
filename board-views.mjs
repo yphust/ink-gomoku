@@ -104,6 +104,7 @@ function renderSquareBoard(id, state, model, ui) {
     const cell = boardButton('cell', index, square + '，' + subtitle + (target ? '，可走' : ''), target || selectable);
     cell.classList.toggle('target', target);
     cell.classList.toggle('selected', index === ui.selection);
+    cell.classList.toggle('move-origin', xiangqi && index === ui.last?.from);
     cell.classList.toggle('latest', index === (ui.last?.to ?? ui.last?.cell));
     cell.classList.toggle('winning', state.line?.includes(index) ?? false);
 
@@ -184,5 +185,31 @@ export function renderBoard(root, id, state, model, ui) {
   const focused = root.contains(active);
   const grid = id === 'wall-race' ? renderRace(state, ui) : renderSquareBoard(id, state, model, ui);
   root.replaceChildren(grid);
+
+  if (id === 'xiangqi' && ui.last?.type === 'move') {
+    const [width, height] = catalog.xiangqi.size;
+    const { from, to } = ui.last;
+    const x = from % width;
+    const y = Math.floor(from / width);
+    const dx = to % width - x;
+    const dy = Math.floor(to / width) - y;
+    const distance = Math.hypot(dx, dy);
+    const trace = make('span', 'xiangqi-move-trace');
+    trace.setAttribute('aria-hidden', 'true');
+    // Start just outside the origin ring and stop before the destination piece.
+    const start = 0.13 / distance;
+    trace.style.left = `${(x + 0.5 + dx * start) * 100 / width}%`;
+    trace.style.top = `${(y + 0.5 + dy * start) * 100 / height}%`;
+    trace.style.width = `${(distance - 0.57) * 100 / width}%`;
+    trace.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+    grid.append(trace);
+
+    const { player, kind } = state.board[to];
+    const name = sideName(id, state, player) + XIANGQI[player][kind];
+    const caption = make('p', 'xiangqi-last-move');
+    caption.append(make('strong', '', '上一步'), make('span', '', `${name}从 ${coordinate(from, width)} 到 ${coordinate(to, width)}`));
+    root.append(caption);
+  }
+
   restoreGridFocus(grid, focused ? active.dataset.key : null, focused);
 }
